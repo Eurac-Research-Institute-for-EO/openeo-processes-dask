@@ -166,3 +166,34 @@ def vector_reproject(
             return data_copy
     else:
         raise DimensionNotAvailable(f"No geometry dimension found in {data}")
+
+
+def vector_simplification(geometries: VectorCube, tolerance: float) -> VectorCube:
+    from shapely import simplify
+    from shapely.geometry import shape
+
+    simplified_cube = copy.deepcopy(geometries)
+
+    if isinstance(simplified_cube, xr.DataArray) and "geometry" in simplified_cube.dims:
+        if hasattr(simplified_cube, "xvec") and hasattr(
+            simplified_cube["geometry"], "crs"
+        ):
+            if simplified_cube["geometry"].crs.is_geographic:
+                raise UnitMismatch(
+                    "The unit of the spatial reference system is not meters, but the given distance is in meters."
+                )
+
+        vector_new_shape = []
+
+        for geom in simplified_cube["geometry"].values:
+            s = shape(geom).simplify(tolerance)
+            vector_new_shape.append(s)
+
+        simplified_cube = simplified_cube.assign_coords(
+            geometry=("geometry", vector_new_shape)
+        )
+
+        return simplified_cube
+
+    else:
+        raise DimensionNotAvailable(f"No geometry dimension found in {geometries}")
