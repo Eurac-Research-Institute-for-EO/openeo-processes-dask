@@ -1,5 +1,8 @@
 from copy import deepcopy
 
+from openeo_processes_dask.process_implementations.cubes.geometries import (
+    vector_simplification,
+)
 import pytest
 import shapely
 import xarray as xr
@@ -106,3 +109,49 @@ def test_polygon_buffer(geometry_dict):
 
     with pytest.raises(UnitMismatch):
         error = vector_buffer(geometries=geometry, distance=1)
+
+
+def test_polygon_simplification_number_of_points(geometry_dict):
+    """"""
+    geometry = load_geojson(geometry_dict)
+    epsg_vector = vector_reproject(data=geometry, projection="EPSG:3857")
+    geometry_length = len(epsg_vector["geometry"].values[0].exterior.coords)
+
+    simplified_vector = vector_simplification(geometries=epsg_vector, tolerance=1200)
+    simplified_length = len(simplified_vector["geometry"].values[0].exterior.coords)
+
+    assert simplified_length <= geometry_length
+
+    with pytest.raises(UnitMismatch):
+        error = vector_simplification(geometries=geometry, tolerance=1200)
+
+
+def test_polygon_simplification_area(geometry_dict):
+    """"""
+    geometry = load_geojson(geometry_dict)
+    epsg_vector = vector_reproject(data=geometry, projection="EPSG:3857")
+    geometry_area = shapely.area(epsg_vector["geometry"].values[0])
+
+    simplified_vector = vector_simplification(geometries=epsg_vector, tolerance=1200)
+    simplified_area = shapely.area(simplified_vector["geometry"].values[0])
+
+    assert simplified_area != geometry_area
+
+    with pytest.raises(UnitMismatch):
+        error = vector_simplification(geometries=geometry, tolerance=1200)
+
+
+def test_polygon_simplification_intersection(geometry_dict):
+    """"""
+    geometry = load_geojson(geometry_dict)
+    epsg_vector = vector_reproject(data=geometry, projection="EPSG:3857")
+
+    simplified_vector = vector_simplification(geometries=epsg_vector, tolerance=1200)
+    simplified_intersection = shapely.intersects(
+        simplified_vector["geometry"].values[0], epsg_vector["geometry"].values[0]
+    )
+
+    assert simplified_intersection == True
+
+    with pytest.raises(UnitMismatch):
+        error = vector_simplification(geometries=geometry, tolerance=1200)
